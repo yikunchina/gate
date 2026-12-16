@@ -66,7 +66,8 @@ jobs:
           MAX_CHECK_NODES: ${{ github.event.inputs.max_nodes || '150' }}
           CHECK_RETRIES: '1'
           EDGE_PER_NODE: '3'
-          EDGE_HOSTS: 'mfa.gov.ua:443,saas.sin.fan:443,store.ubi.com:443,openai.com:443,cf.0sm.com:443,www.shopify.com:443,cf.877774.xyz:443,cdns.doon.eu.org:443,cdn.664667.xyz:443,www.nexusmods.com:443,cf.090227.xyz:443,cloudflare.182682.xyz:443,cf.licdn.top:443,freeyx.cloudflare88.eu.org:443,bestcf.onecf.eu.org:443,icook.tw:443,www.visa.com.sg:443,www.csgo.com:443,ip.sb:443,www.cloudflare-cn.com:443,saas.sin.fan:8443,cf.090227.xyz:8443,cloudflare.182682.xyz:8443,cf.877774.xyz:8443,cf.0sm.com:8443,openai.com:8443,www.shopify.com:8443,www.visa.com.sg:8443,icook.tw:8443,ip.sb:8443'
+          EDGE_HOSTS: 'mfa.gov.ua:443,saas.sin.fan:443,store.ubi.com:443,openai.com:443,cf.0sm.com:443,www.shopify.com:443,cf.877774.xyz:443,cdns.doon.eu.org:443,cdn.664667.xyz:443,www.nexusmods.com:443,cf.090227.xyz:443,cloudflare.182682.xyz:443,cf.licdn.top:443,freeyx.cloudflare88.eu.org:443,bestcf.onecf.eu.org:443,icook.tw:443,www.visa.com.sg:443,www.csgo.com:443,ip.sb:443,saas.sin.fan:8443,cf.090227.xyz:8443,cloudflare.182682.xyz:8443,cf.877774.xyz:8443,cf.0sm.com:8443,openai.com:8443,www.shopify.com:8443,www.visa.com.sg:8443,icook.tw:8443,ip.sb:8443,104.18.43.32:443,104.18.36.4:443,188.164.248.1:443'
+          EDGE_PROBE_SNI: 'sub.yikugate.dpdns.org'
           MIN_SUCCESS_RATIO: '0'
         run: python vpngate.py
 
