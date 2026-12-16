@@ -381,6 +381,7 @@ class Config:
     edge_probe_timeout: float = 3.5
     probe_edges: bool = True
     edge_probe_sni: str = ""
+    edge_ip_label: str = ""
     merge_mirror: bool = True
 
     @classmethod
@@ -430,6 +431,7 @@ class Config:
             edge_probe_timeout=_env_float("EDGE_PROBE_TIMEOUT", 3.5, minimum=0.5),
             probe_edges=_env_bool("PROBE_EDGES", True),
             edge_probe_sni=os.environ.get("EDGE_PROBE_SNI", "").strip(),
+            edge_ip_label=os.environ.get("EDGE_IP_LABEL", "").strip(),
             merge_mirror=_env_bool("MERGE_MIRROR", True),
         )
 
@@ -1255,6 +1257,9 @@ def build_nodes_text(data: dict[str, Any], edge_hosts: list[str], cfg: Config) -
 
             for line_idx, entry in enumerate(picked_entries, start=1):
                 suffix = f"-线{line_idx}" if len(picked_entries) > 1 else ""
+                entry_host, _ = split_host_port(entry, 443)
+                if cfg.edge_ip_label and _is_ip_literal(entry_host):
+                    suffix += f"-{cfg.edge_ip_label}"
                 remark = sanitize_remark(f"{name}-{kind}-{counters[kind_key]:02d}{suffix}")
                 lines.append(f"{entry}#{remark}${link}")
     return "\n".join(lines) + ("\n" if lines else "")
