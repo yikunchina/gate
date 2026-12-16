@@ -380,6 +380,7 @@ class Config:
     fast_latency_ms: int = 1500
     edge_probe_timeout: float = 3.5
     probe_edges: bool = True
+    edge_probe_sni: str = ""
     merge_mirror: bool = True
 
     @classmethod
@@ -428,6 +429,7 @@ class Config:
             fast_latency_ms=_env_int("FAST_LATENCY_MS", 1500, minimum=0),
             edge_probe_timeout=_env_float("EDGE_PROBE_TIMEOUT", 3.5, minimum=0.5),
             probe_edges=_env_bool("PROBE_EDGES", True),
+            edge_probe_sni=os.environ.get("EDGE_PROBE_SNI", "").strip(),
             merge_mirror=_env_bool("MERGE_MIRROR", True),
         )
 
@@ -981,13 +983,16 @@ def fetch_optimal_endpoints(cfg: Config, session: requests.Session) -> list[str]
     return endpoints
 
 
-def probe_one_edge(endpoint: str, timeout: float) -> tuple[str, int, bool, int | None]:
+def probe_one_edge(endpoint: str, timeout: float, sni_override: str = "") -> tuple[str, int, bool, int | None]:
     """执行 TCP/TLS + /cdn-cgi/trace 校验，剔除失联或已脱离 Cloudflare 的优选入口。"""
     host, port = split_host_port(endpoint, 443)
     is_ip = _is_ip_literal(host)
-    # 使用入口自身域名做 SNI/Host 校验（不能使用 workers.dev，否则第三方 CF 域会拒绝 SNI）
-    sni = None if is_ip else host
-    req_host = "cloudflare.com" if is_ip else host
+    if is_ip and sni_override:/n        # IP 入口借业务域名做 SNI/Host：仅对该区域放行的 anycast IP 才会返回 colo=（受限 IP 返回 403 error 1034）
+        sni = sni_override
+        req_host = sni_override
+    else:/n        # 使用入口自身域名做 SNI/Host 校验（不能使用 workers.dev，否则第三方 CF 域会拒绝 SNI）
+        sni = None if is_ip else host
+        req_host = "cloudflare.com" if is_ip else host
     req = (
         f"GET /cdn-cgi/trace HTTP/1.1\r\n"
         f"Host: {req_host}\r\n"
@@ -1040,7 +1045,7 @@ def _recv_http_sample(sock: socket.socket, limit: int = 4096) -> str:
     return b"".join(chunks).decode("utf-8", errors="ignore")
 
 
-def probe_edge_hosts(endpoints: list[str], timeout: float) -> list[str]:
+def probe_edge_hosts(endpoints: list[str], timeout: float, sni_override: str = "") -> list[str]:
     """并发探活优选入口，按延迟排序并交替排列 443 与非 443 端口，同时输出失效名单。"""
     if not endpoints:
         return []
@@ -1049,7 +1054,7 @@ def probe_edge_hosts(endpoints: list[str], timeout: float) -> list[str]:
     failed: list[str] = []
     workers = min(16, max(1, len(endpoints)))
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = [pool.submit(probe_one_edge, ep, timeout) for ep in endpoints]
+        futures = [pool.submit(probe_one_edge, ep, timeout, sni_override) for ep in endpoints]
         for fut in as_completed(futures):
             ep, port, ok, ms = fut.result()
             if ok and ms is not None:
@@ -1100,7 +1105,7 @@ def resolve_edge_hosts(cfg: Config, session: requests.Session) -> tuple[list[str
         f"入口地址池: 静态/配置 {len(cfg.edge_hosts)} 个, API {len(api_endpoints)} 个, 合并 {total_candidates} 个",
     )
     if cfg.probe_edges and not _is_loopback_url(cfg.worker_base):
-        probed = probe_edge_hosts(combined, cfg.edge_probe_timeout)
+        probed = probe_edge_hosts(combined, cfg.edge_probe_timeout, cfg.edge_probe_sni)
         if probed:
             return probed, total_candidates
         log("EDGE POOL", "探活全部失败，回退使用原始合并列表")
